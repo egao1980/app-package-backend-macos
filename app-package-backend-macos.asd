@@ -9,7 +9,11 @@
                (:version "xml-protocol" "0.9.0"))
   :pathname "src"
   :serial t
-  :components ((:file "package"))
+  :components ((:file "package")
+               (:file "backend")
+               (:file "text")
+               (:file "stage")
+               (:file "build"))
   :in-order-to ((test-op (test-op "app-package-backend-macos/tests"))))
 
 (defsystem "app-package-backend-macos/tests"

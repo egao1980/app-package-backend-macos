@@ -10,3 +10,56 @@ on:
 jobs:
   test:
     uses: egao1980/cl-repository/.github/workflows/test-system.yml@main
+
+  # macOS: self-hosted first, hosted when the Mac is away or for a fork's pull
+  # request. Rules: cl-repository .github/actions/macos-runner.
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      map: ${{ steps.mac.outputs.map }}
+    steps:
+      - id: mac
+        uses: egao1980/cl-repository/.github/actions/macos-runner@main
+        with:
+          mode: ${{ vars.SELF_HOSTED_MACOS }}
+
+  # The bundle on a real macOS: plutil, the executable run and opened, the
+  # launchd agent loaded and unloaded.
+  bundle:
+    strategy:
+      matrix:
+        os: [macos-latest]
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.map)[matrix.os] || matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SAMPLE_PROGRAM: dist/sample-program/apkg-sample
+      SAMPLE_INSTALL_LOCATION: /tmp/apkg-apps
+      SAMPLE_MARK: /tmp/apkg-agent.txt
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: egao1980/cl-repository/.github/actions/setup-lisp@main
+
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: install
+
+      - name: save the sample program
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: run
+          command: sbcl --non-interactive --no-userinit --load scripts/sample-program.lisp dist/sample-program/apkg-sample
+
+      - name: build the sample bundle
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: run
+          command: sbcl --non-interactive --no-userinit --load scripts/sample-package.lisp
+
+      - name: plutil, run, open, launchd agent
+        shell: bash
+        run: sh scripts/check-app.sh dist/sample/apkg-sample-1.0.0-macos-arm64.app.tar.gz "$SAMPLE_INSTALL_LOCATION" "$SAMPLE_MARK"
