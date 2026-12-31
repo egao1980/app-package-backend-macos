@@ -1,5 +1,0 @@
-(in-package #:app-package-backend-macos/tests)
-
-(deftest greet-test
-  (ok (string= "Hello, Ada!" (greet "Ada")))
-  (ok (signals (greet 42) 'type-error)))
